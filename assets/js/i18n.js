@@ -1,0 +1,43 @@
+import { translations } from './translations.js';
+
+const STORAGE_KEY = 'baraa-locale';
+let locale = 'ar'; // Arabic is the default language
+
+try {
+  if (window.localStorage.getItem(STORAGE_KEY) === 'en') locale = 'en';
+} catch {
+  /* storage can be blocked — fall back to Arabic */
+}
+
+export const getLocale = () => locale;
+export const getDirection = () => (locale === 'ar' ? 'rtl' : 'ltr');
+
+export function setLocale(next) {
+  locale = next === 'en' ? 'en' : 'ar';
+  try {
+    window.localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** UI text by key. */
+export const t = (key) => translations[locale][key] ?? key;
+
+/** Pick the current language from a {ar, en} value coming from the database. */
+export const localized = (value) => (value && typeof value[locale] === 'string' ? value[locale].trim() : '');
+
+/** Escape text before putting it inside HTML. */
+export function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+/** Only allow http(s) / mailto links coming from the database. */
+export function safeHref(url) {
+  try {
+    const parsed = new URL(url, window.location.href);
+    return ['https:', 'http:', 'mailto:'].includes(parsed.protocol) ? parsed.href : '#';
+  } catch {
+    return '#';
+  }
+}

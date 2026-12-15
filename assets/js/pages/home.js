@@ -1,4 +1,4 @@
-import { boot, t, localized, esc, icon, shared, reveal, sectionHeading, textLink, workCard, queryBlock, contactBanner } from '../core.js';
+import { boot, t, localized, esc, icon, shared, reveal, sectionHeading, textLink, workCard, queryBlock, contactBanner, cssUrl } from '../core.js';
 import { getDirection } from '../i18n.js';
 import { fetchCases, fetchProjects, safe } from '../data.js';
 
@@ -19,9 +19,12 @@ boot({
     const profile = shared.profiles[0];
     const caseList = cases.data ?? [];
     const projectList = projects.data ?? [];
+    const photo = profile?.photo_url;
+    const cover = shared.settings?.hero_image_url;
 
     return `
-      <section class="hero-section">
+      <section class="hero-section${cover ? ' hero-has-cover' : ''}">
+        ${cover ? `<div class="hero-cover" style="background-image:${esc(cssUrl(cover))}" aria-hidden="true"></div>` : ''}
         <div class="hero-backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
         <div class="hero-inner content-width" dir="${direction}">
           <div class="hero-copy">
@@ -40,7 +43,10 @@ boot({
           </div>
           <div class="hero-art-wrap" aria-label="${esc(t('placeholderCopy'))}">
             <div class="hero-portrait-frame">
-              <div class="hero-portrait-background">
+              ${
+                photo
+                  ? `<img class="hero-photo" src="${esc(photo)}" alt="${esc(localized(profile?.name))}" />`
+                  : `<div class="hero-portrait-background">
                 <span class="hero-orbit hero-orbit-one"></span>
                 <span class="hero-orbit hero-orbit-two"></span>
                 <span class="hero-portrait-arch"></span>
@@ -50,9 +56,10 @@ boot({
                 <span class="art-person-coat"></span><span class="art-person-collar"></span><span class="art-person-earring"></span>
               </div>
               <span class="hero-art-number">01 <i></i> 04</span>
-              <span class="hero-art-caption">${esc(t('placeholderBadge'))}</span>
+              <span class="hero-art-caption">${esc(t('placeholderBadge'))}</span>`
+              }
             </div>
-            <div class="hero-art-note">${icon('spark', 20)}<span>${esc(t('placeholderCopy'))}</span></div>
+            ${photo ? '' : `<div class="hero-art-note">${icon('spark', 20)}<span>${esc(t('placeholderCopy'))}</span></div>`}
             <span class="hero-deco-seal">${icon('tooth', 29)}</span>
           </div>
         </div>

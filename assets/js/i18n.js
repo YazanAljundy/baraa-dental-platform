@@ -21,8 +21,14 @@ export function setLocale(next) {
   }
 }
 
+// Texts edited from the dashboard (table site_texts) win over the defaults in translations.js.
+let overrides = {};
+export function setTextOverrides(rows) {
+  overrides = Object.fromEntries((rows ?? []).filter((r) => r?.key && r.value).map((r) => [r.key, r.value]));
+}
+
 /** UI text by key. */
-export const t = (key) => translations[locale][key] ?? key;
+export const t = (key) => overrides[key]?.[locale]?.trim?.() || translations[locale][key] || key;
 
 /** Pick the current language from a {ar, en} value coming from the database. */
 export const localized = (value) => (value && typeof value[locale] === 'string' ? value[locale].trim() : '');

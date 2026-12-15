@@ -1,7 +1,7 @@
 // Shared pieces for every public page: layout, language switch, icons, cards, page boot.
-import { t, localized, getLocale, getDirection, setLocale, esc } from './i18n.js';
+import { t, localized, getLocale, getDirection, setLocale, esc, setTextOverrides } from './i18n.js';
 import { isConfigured } from './supabase.js';
-import { fetchProfiles, fetchSettings, safe } from './data.js';
+import { fetchProfiles, fetchSettings, fetchTexts, safe, clearCache } from './data.js';
 
 import { safeHref } from './i18n.js';
 export { t, localized, getLocale, esc, safe, safeHref as safeHrefOf };
@@ -86,6 +86,8 @@ export const workArtwork = (image, alt, index = 0, className = '') => {
     </div>`;
 };
 
+export const cssUrl = (url) => `url("${encodeURI(url).replace(/"/g, '%22')}")`;
+
 export const caseUrl = (item) => `case.html?slug=${encodeURIComponent(item.slug)}`;
 
 /** category: 'clinical-cases' | 'practical-works' | 'academic-projects' */
@@ -94,7 +96,7 @@ export const workCard = (item, category, index = 0) => {
   const image = images.find((entry) => entry.kind === 'gallery') ?? images[0];
   const title = localized(item.title);
   const subtitle = localized(item.summary ?? item.description ?? item.student_role);
-  const href = category === 'clinical-cases' ? caseUrl(item) : `portfolio.html#${category}`;
+  const href = category === 'clinical-cases' ? caseUrl(item) : `item.html?type=${category}&slug=${encodeURIComponent(item.slug)}`;
   const label = category === 'clinical-cases' ? 'cases' : category === 'practical-works' ? 'practical' : 'projects';
   const date = new Date(item.created_at).toLocaleDateString(getLocale() === 'ar' ? 'ar' : 'en', { year: 'numeric', month: 'short' });
   return reveal(
@@ -314,12 +316,15 @@ export function boot({ page = '', load = async () => null, render, meta = () => 
     observeReveals(mainEl);
   }
 
-  async function run() {
-    status = 'loading';
-    paint();
+  async function run({ silent = false } = {}) {
+    if (!silent) {
+      status = 'loading';
+      paint();
+    }
     if (!isConfigured) return;
     try {
-      const [profiles, settings, pageData] = await Promise.all([safe(fetchProfiles()), safe(fetchSettings()), load()]);
+      const [profiles, settings, texts, pageData] = await Promise.all([safe(fetchProfiles()), safe(fetchSettings()), safe(fetchTexts()), load()]);
+      setTextOverrides(texts.data);
       shared.profiles = profiles.data ?? [];
       shared.profilesFailed = !profiles.ok;
       shared.settings = settings.data ?? null;
@@ -327,11 +332,22 @@ export function boot({ page = '', load = async () => null, render, meta = () => 
       status = 'ready';
     } catch (error) {
       console.error(error);
+      if (silent) return; // keep showing the current content if a background refresh fails
       status = 'error';
     }
     paint();
-    if (location.hash && status === 'ready') document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (!silent && location.hash && status === 'ready') document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
+
+  // Pick up newly published content without a manual reload:
+  // refresh quietly when the visitor returns to the tab (at most once per minute).
+  let lastRefresh = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || status !== 'ready' || Date.now() - lastRefresh < 60000) return;
+    lastRefresh = Date.now();
+    clearCache();
+    run({ silent: true });
+  });
 
   // Header / footer / retry buttons
   shell.addEventListener('click', (event) => {
@@ -351,10 +367,8 @@ export function boot({ page = '', load = async () => null, render, meta = () => 
       target.setAttribute('aria-label', open ? t('closeMenu') : t('openMenu'));
       target.innerHTML = icon(open ? 'close' : 'menu', 22);
     } else if (action === 'retry') {
-      import('./data.js').then((m) => {
-        m.clearCache();
-        run();
-      });
+      clearCache();
+      run();
     }
   });
 

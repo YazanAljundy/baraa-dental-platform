@@ -60,3 +60,15 @@ export const safe = (promise) =>
       return { ok: false, data: null, error };
     },
   );
+
+export const fetchTexts = () =>
+  once('texts', async () => unwrap(await supabase.from('site_texts').select('key, value')));
+
+/** One published practical work or academic project by slug. */
+export async function fetchItemBySlug(table, slug) {
+  if (!['practical_works', 'academic_projects'].includes(table)) return null;
+  const row = unwrap(
+    await supabase.from(table).select('*, content_images(*)').eq('slug', slug).eq('status', 'published').maybeSingle(),
+  );
+  return row ? withSortedImages(row) : null;
+}

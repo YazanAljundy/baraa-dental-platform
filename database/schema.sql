@@ -213,6 +213,22 @@ create index if not exists content_images_work_idx    on public.content_images (
 create index if not exists content_images_project_idx on public.content_images (academic_project_id, position);
 create index if not exists content_images_path_idx    on public.content_images (storage_path);
 
+-- Photos: Baraa's portrait (profiles) and the home-page cover image (website_settings).
+alter table public.profiles add column if not exists photo_url  varchar(2048);
+alter table public.profiles add column if not exists photo_path varchar(255);
+alter table public.website_settings add column if not exists hero_image_url  varchar(2048);
+alter table public.website_settings add column if not exists hero_image_path varchar(255);
+
+-- Editable website texts (menu names, headings, buttons...).
+-- Only texts you changed are stored here; anything missing falls back to the
+-- default wording in assets/js/translations.js.
+create table if not exists public.site_texts (
+  key        varchar(80) primary key,
+  value      jsonb not null,
+  updated_at timestamptz not null default now(),
+  constraint site_texts_value_check check (is_localized(value))
+);
+
 -- ---------------------------------------------------------------------
 -- 3) Triggers
 -- ---------------------------------------------------------------------
@@ -220,7 +236,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['profiles','clinical_cases','practical_works','academic_projects',
-                           'website_settings','media','content_images']
+                           'website_settings','media','content_images','site_texts']
   loop
     execute format('drop trigger if exists %I on public.%I', t || '_updated_at', t);
     execute format('create trigger %I before update on public.%I for each row execute function public.set_updated_at()',
@@ -250,6 +266,7 @@ alter table public.academic_projects enable row level security;
 alter table public.website_settings  enable row level security;
 alter table public.media             enable row level security;
 alter table public.content_images    enable row level security;
+alter table public.site_texts        enable row level security;
 
 -- admins: a signed-in user may only see their own row (used to check "am I admin?").
 drop policy if exists "admins read own row" on public.admins;
@@ -261,7 +278,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['profiles','clinical_cases','practical_works','academic_projects',
-                           'website_settings','media','content_images']
+                           'website_settings','media','content_images','site_texts']
   loop
     execute format('drop policy if exists "admin full access" on public.%I', t);
     execute format('create policy "admin full access" on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
@@ -269,6 +286,10 @@ begin
 end $$;
 
 -- Public read access (published only).
+drop policy if exists "public read texts" on public.site_texts;
+create policy "public read texts" on public.site_texts
+  for select to anon, authenticated using (true);
+
 drop policy if exists "public read published" on public.profiles;
 create policy "public read published" on public.profiles
   for select to anon, authenticated using (status = 'published');
@@ -407,8 +428,28 @@ grant execute on function public.delete_media(uuid)                        to au
 grant execute on function public.admin_overview()                          to authenticated;
 grant execute on function public.is_admin()                                to anon, authenticated;
 
+-- ---------------------------------------------------------------------
+-- Table privileges.
+-- Newer Supabase projects do NOT grant table access to the API roles
+-- automatically, so we grant it explicitly. RLS (above) still decides
+-- which rows each role can actually read or write.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+
+grant select on public.profiles, public.clinical_cases, public.practical_works,
+                public.academic_projects, public.website_settings, public.media,
+                public.content_images, public.site_texts
+  to anon;
+
+grant select, insert, update, delete on public.profiles, public.clinical_cases,
+                public.practical_works, public.academic_projects,
+                public.website_settings, public.media, public.content_images,
+                public.site_texts
+  to authenticated;
+
 -- Anonymous visitors never need to touch the admins table.
 revoke all on public.admins from anon;
+grant select on public.admins to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 6) Storage bucket for images (public read, admin-only write)

@@ -43,12 +43,16 @@ boot({
         <div class="content-width about-grid">
           ${reveal(
             `<div class="about-portrait">
-               <div class="about-portrait-graphic">
+               ${
+                 profile?.photo_url
+                   ? `<div class="about-portrait-graphic"><img class="about-photo" src="${esc(profile.photo_url)}" alt="${esc(localized(profile.name))}" /></div>`
+                   : `<div class="about-portrait-graphic">
                  <span class="about-arch"></span>
                  <span class="about-silhouette"><i></i><b></b></span>
                  <span class="about-stamp">${icon('spark', 20)}</span>
                </div>
-               <span class="placeholder-badge">${esc(t('placeholderBadge'))}</span>
+               <span class="placeholder-badge">${esc(t('placeholderBadge'))}</span>`
+               }
              </div>
              <div class="about-caption">${icon('tooth', 20)}<span>${esc(t('studentLabel'))}</span></div>`,
             'about-side',

@@ -5,6 +5,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET } from '../assets/js/config.js';
 import { words } from './translations.js';
+import { translations as siteDefaults } from '../assets/js/translations.js';
 
 /* ------------------------------------------------------------------ */
 /* Setup                                                               */
@@ -40,6 +41,7 @@ const RESOURCES = {
     table: 'profiles',
     titleField: 'name',
     icon: 'person',
+    photo: { url: 'photo_url', path: 'photo_path', labelKey: 'profilePhoto' },
     textFields: [
       ['name', 'name', { required: true }],
       ['headline', 'headline', { required: true }],
@@ -95,6 +97,7 @@ const RESOURCES = {
     table: 'website_settings',
     titleField: 'site_title',
     icon: 'settings',
+    photo: { url: 'hero_image_url', path: 'hero_image_path', labelKey: 'heroImage' },
     textFields: [
       ['site_title', 'siteTitle', { required: true }],
       ['tagline', 'tagline', { required: true, multiline: true }],
@@ -178,6 +181,7 @@ async function confirmAdmin(authSession) {
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'login') return { name: 'login' };
+  if (parts[0] === 'texts') return { name: 'texts' };
   if (parts[0] === 'content' && RESOURCES[parts[1]]) {
     return parts[2] ? { name: 'editor', resource: parts[1], id: parts[2] } : { name: 'list', resource: parts[1] };
   }
@@ -211,6 +215,7 @@ async function render() {
   let html = '';
   try {
     if (route.name === 'dashboard') html = await viewDashboard();
+    else if (route.name === 'texts') html = await viewTexts();
     else if (route.name === 'list') html = await viewList(route.resource);
     else html = await viewEditor(route.resource, route.id);
   } catch (error) {
@@ -265,7 +270,7 @@ async function handleLogin(form) {
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
 function renderLayout(route) {
-  const activeName = route.name === 'dashboard' ? 'dashboard' : route.resource;
+  const activeName = route.name === 'dashboard' ? 'dashboard' : route.name === 'texts' ? 'texts' : route.resource;
   const nav = [
     { href: '#/dashboard', key: 'dashboard', icon: 'home', active: activeName === 'dashboard' },
     ...RESOURCE_NAMES.map((name) => ({
@@ -274,6 +279,7 @@ function renderLayout(route) {
       icon: RESOURCES[name].icon,
       active: activeName === name,
     })),
+    { href: '#/texts', key: 'siteTexts', icon: 'settings', active: activeName === 'texts' },
   ];
   const email = session.user.email ?? '';
   app.innerHTML = `
@@ -301,7 +307,7 @@ function renderLayout(route) {
       <div class="admin-main">
         <header class="admin-topbar">
           <button class="mobile-menu-button" data-action="toggle-menu" aria-label="${esc(t('openMenu'))}" aria-controls="admin-navigation"><span></span><span></span><span></span></button>
-          <div class="topbar-page">${esc(t(activeName === 'dashboard' ? 'dashboard' : RESOURCES[activeName].key))}</div>
+          <div class="topbar-page">${esc(t(activeName === 'dashboard' ? 'dashboard' : activeName === 'texts' ? 'siteTexts' : RESOURCES[activeName].key))}</div>
           <div class="topbar-actions">
             <span class="user-email">${esc(email)}</span>
             <button class="locale-switch" data-action="toggle-locale">${locale === 'ar' ? 'English' : 'العربية'}</button>
@@ -441,6 +447,88 @@ async function viewList(resourceName) {
         }
       </section>
     </div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Site texts (menu names, headings, buttons...)                       */
+/* ------------------------------------------------------------------ */
+let textsState = null; // { overrides: {key: {ar,en}}, values: {key: {ar,en}} }
+
+async function viewTexts() {
+  const { data, error } = await supabase.from('site_texts').select('key, value');
+  if (error) throw error;
+  const overrides = Object.fromEntries(data.map((row) => [row.key, row.value]));
+  const keys = Object.keys(siteDefaults.ar);
+  const values = {};
+  for (const key of keys) {
+    values[key] = { ar: overrides[key]?.ar ?? siteDefaults.ar[key], en: overrides[key]?.en ?? siteDefaults.en[key] };
+  }
+  textsState = { overrides, values, keys };
+
+  const field = (key, lang) => {
+    const value = values[key][lang];
+    const long = value.length > 60 || value.includes('\n');
+    return `<label dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><span>${lang === 'ar' ? 'العربية' : 'English'}</span>
+      ${
+        long
+          ? `<textarea rows="${Math.min(6, Math.ceil(value.length / 60) + 1)}" data-text-key="${esc(key)}" data-lang="${lang}">${esc(value)}</textarea>`
+          : `<input data-text-key="${esc(key)}" data-lang="${lang}" value="${esc(value)}" />`
+      }</label>`;
+  };
+
+  return `
+    <div class="page-stack">
+      <div class="page-heading">
+        <div><span class="eyebrow">${esc(t('manage'))}</span><h1>${esc(t('siteTexts'))}</h1><p>${esc(t('textsIntro'))}</p></div>
+        <div class="heading-actions"><button class="button button-primary" data-action="save-texts" id="save-texts">${esc(t('saveTexts'))}${icon('arrow')}</button></div>
+      </div>
+      <section class="panel editor-panel">
+        <label class="search-field texts-search">${icon('search')}<input id="texts-search" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}" /></label>
+        <div class="texts-list">
+          ${keys
+            .map(
+              (key) => `<fieldset class="bilingual-field text-row" data-row-key="${esc(key)}" data-row-text="${esc((key + ' ' + siteDefaults.ar[key] + ' ' + siteDefaults.en[key]).toLowerCase())}">
+                <legend><code>${esc(key)}</code>${overrides[key] ? ` <span class="status-badge status-published"><i></i>${esc(t('edited'))}</span>` : ''}</legend>
+                <div class="language-inputs">${field(key, 'ar')}${field(key, 'en')}</div></fieldset>`,
+            )
+            .join('')}
+        </div>
+      </section>
+    </div>`;
+}
+
+async function saveTexts() {
+  const { overrides, values, keys } = textsState;
+  const upserts = [];
+  const resets = [];
+  for (const key of keys) {
+    const ar = values[key].ar.trim() || siteDefaults.ar[key];
+    const en = values[key].en.trim() || siteDefaults.en[key];
+    const same = ar === siteDefaults.ar[key] && en === siteDefaults.en[key];
+    if (same) {
+      if (overrides[key]) resets.push(key);
+    } else if (overrides[key]?.ar !== ar || overrides[key]?.en !== en) {
+      upserts.push({ key, value: { ar, en } });
+    }
+  }
+  const button = document.getElementById('save-texts');
+  if (button) button.disabled = true;
+  try {
+    if (upserts.length) {
+      const { error } = await supabase.from('site_texts').upsert(upserts, { onConflict: 'key' });
+      if (error) throw error;
+    }
+    if (resets.length) {
+      const { error } = await supabase.from('site_texts').delete().in('key', resets);
+      if (error) throw error;
+    }
+    toast(t('saveSuccess'));
+    render();
+  } catch (error) {
+    console.error(error);
+    toast(t('saveError'), 'error');
+    if (button) button.disabled = false;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -629,6 +717,21 @@ const imagePairHtml = (index, field, label, value, required) => `
       )
       .join('')}</div></div>`;
 
+function photoFieldHtml() {
+  const photo = RESOURCES[editor.resource].photo;
+  if (!photo) return '';
+  const url = editor.form[photo.url];
+  return `<div class="photo-field">
+    <div class="contact-fields-heading"><h3>${esc(t(photo.labelKey))}</h3><p>${esc(t('photoHint'))}</p></div>
+    ${url ? `<img class="media-thumb" style="width:200px;height:auto;max-height:260px;object-fit:cover" src="${esc(url)}" alt="" />` : ''}
+    <div class="upload-controls">
+      <label class="button button-secondary upload-label${editor.uploadingPhoto ? ' disabled' : ''}"><span>${esc(editor.uploadingPhoto ? t('uploading') : t('chooseImage'))}</span>
+        <input type="file" id="photo-upload" accept="image/jpeg,image/png,image/webp" ${editor.uploadingPhoto ? 'disabled' : ''} /></label>
+      ${url ? `<button type="button" class="text-button danger-text" data-action="remove-photo">${esc(t('removePhoto'))}</button>` : ''}
+    </div>
+  </div>`;
+}
+
 function editorHtml() {
   const { resource, id, form, validation, saving } = editor;
   const res = RESOURCES[resource];
@@ -695,7 +798,7 @@ function editorHtml() {
                 <label class="consent-field"><input type="checkbox" data-plain="consent" ${form.consent ? 'checked' : ''} /><span>${esc(t('consent'))}</span></label>`
               : ''
           }
-          ${contactFields}${mediaFields}
+          ${photoFieldHtml()}${contactFields}${mediaFields}
         </section>
         ${res.images ? `<section class="panel editor-panel image-panel" id="images-panel">${imagesHtml()}</section>` : ''}
         <section class="panel editor-panel status-panel">
@@ -768,6 +871,10 @@ function buildPayload(status) {
     if (!opts.required && empty(value)) payload[field] = null;
     else payload[field] = { ar: value.ar.trim(), en: value.en.trim() };
   }
+  if (res.photo) {
+    payload[res.photo.url] = form[res.photo.url] || null;
+    payload[res.photo.path] = form[res.photo.path] || null;
+  }
   if (resource === 'clinical-cases') {
     payload.category = form.category;
     payload.consent = Boolean(form.consent);
@@ -789,6 +896,7 @@ function validate(status, payload) {
     if (opts.required && !filled(payload[field])) return t('validation');
     if (payload[field] && !filled(payload[field])) return t('validation');
   }
+  if (res.photo && payload[res.photo.url] && !isHttps(payload[res.photo.url])) return t('validation');
   if (resource === 'clinical-cases') {
     if (!CATEGORIES.includes(payload.category)) return t('validation');
     if (status === 'published' && !payload.consent) return t('consentRequired');
@@ -901,6 +1009,17 @@ app.addEventListener('submit', (event) => {
 
 app.addEventListener('input', (event) => {
   const el = event.target;
+  if (el.dataset.textKey && textsState) {
+    textsState.values[el.dataset.textKey][el.dataset.lang] = el.value;
+    return;
+  }
+  if (el.id === 'texts-search') {
+    const q = el.value.trim().toLowerCase();
+    document.querySelectorAll('.text-row').forEach((row) => {
+      row.hidden = q !== '' && !row.dataset.rowText.includes(q);
+    });
+    return;
+  }
   if (!editor) return;
   if (el.dataset.field) {
     editor.form[el.dataset.field][el.dataset.lang] = el.value;
@@ -927,6 +1046,10 @@ app.addEventListener('change', (event) => {
     const files = Array.from(el.files ?? []);
     el.value = '';
     addImagesFromFiles(files);
+  } else if (el.id === 'photo-upload') {
+    const file = el.files?.[0];
+    el.value = '';
+    if (file) uploadPhoto(file);
   } else if (el.id === 'upload-kind') {
     editor.uploadKind = el.value;
   } else if (editor && el.dataset.plain) {
@@ -942,6 +1065,24 @@ function repaintEditorKeepScroll() {
   const y = window.scrollY;
   repaintEditor();
   window.scrollTo(0, y);
+}
+
+async function uploadPhoto(file) {
+  const photo = RESOURCES[editor.resource].photo;
+  editor.uploadingPhoto = true;
+  repaintEditorKeepScroll();
+  try {
+    const media = await uploadMedia(file);
+    editor.form[photo.url] = media.url;
+    editor.form[photo.path] = media.storage_path;
+    toast(t('uploadSuccess'));
+  } catch (error) {
+    console.error(error);
+    toast(uploadErrorMessage(error), 'error');
+  } finally {
+    editor.uploadingPhoto = false;
+    repaintEditorKeepScroll();
+  }
 }
 
 async function uploadFromList(files) {
@@ -1025,6 +1166,14 @@ app.addEventListener('click', async (event) => {
       return render();
     case 'save':
       return saveEditor(target.dataset.status);
+    case 'save-texts':
+      return saveTexts();
+    case 'remove-photo': {
+      const photo = RESOURCES[editor.resource].photo;
+      editor.form[photo.url] = null;
+      editor.form[photo.path] = null;
+      return repaintEditorKeepScroll();
+    }
     case 'remove-image':
       editor.form.images.splice(Number(target.dataset.img), 1);
       return repaintImages();

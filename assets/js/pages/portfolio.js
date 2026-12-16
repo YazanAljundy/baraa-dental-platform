@@ -1,4 +1,4 @@
-import { boot, t, esc, workCard, pageIntro, contactBanner, errorState, emptyState } from '../core.js';
+import { boot, t, esc, workCard, pageIntro, contactBanner, errorState, emptyState, et } from '../core.js';
 import { getDirection } from '../i18n.js';
 import { fetchCases, fetchPracticalWorks, fetchProjects, safe } from '../data.js';
 
@@ -50,9 +50,14 @@ boot({
     ];
 
     return `
-      ${pageIntro({ eyebrow: t('portfolioEyebrow'), title: t('portfolioTitle'), summary: t('portfolioIntro') })}
+      ${pageIntro({
+        eyebrow: t('portfolioEyebrow'),
+        title: t('portfolioTitle'),
+        summary: t('portfolioIntro'),
+        attrs: { eyebrow: et('portfolioEyebrow'), title: et('portfolioTitle'), summary: et('portfolioIntro') },
+      })}
       <section class="portfolio-section section" dir="${getDirection()}">
-        <div class="content-width">
+        <div class="content-width" data-add="${category === 'all' ? 'clinical_cases,practical_works,academic_projects' : category.replace(/-/g, '_')}">
           <div class="portfolio-toolbar" aria-label="${esc(t('filterPortfolio'))}">
             <div class="filter-list" role="group">
               ${filters

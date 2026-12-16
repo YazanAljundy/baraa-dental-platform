@@ -1,5 +1,17 @@
 // All reads from the database (published content only).
-import { supabase } from './supabase.js';
+import { supabase as publicClient } from './supabase.js';
+
+// The public client only sees published rows. When the signed-in admin switches on
+// edit mode, edit.js swaps in the authenticated client so drafts are visible too.
+let client = publicClient;
+let adminMode = false;
+export function setAdminClient(adminClient) {
+  client = adminClient ?? publicClient;
+  adminMode = Boolean(adminClient);
+  cache.clear();
+}
+export const isAdminMode = () => adminMode;
+const live = (query) => (adminMode ? query : query.eq('status', 'published'));
 
 const cache = new Map();
 const once = (key, fn) => {
@@ -18,35 +30,30 @@ const withSortedImages = (row) => ({ ...row, content_images: byPosition(row.cont
 const listPublished = (table, extra = (q) => q) =>
   once(table, async () => {
     // Always filter on status explicitly (RLS is the safety net, not the only guard).
-    const query = extra(
-      supabase.from(table).select('*, content_images(*)').eq('status', 'published').order('created_at', { ascending: false }),
-    );
+    const query = extra(live(client.from(table).select('*, content_images(*)')).order('created_at', { ascending: false }));
     return unwrap(await query).map(withSortedImages);
   });
 
 export const fetchProfiles = () =>
   once('profiles', async () =>
-    unwrap(await supabase.from('profiles').select('*').eq('status', 'published').order('created_at', { ascending: false })),
+    unwrap(await live(client.from('profiles').select('*')).order('created_at', { ascending: false })),
   );
 
-export const fetchCases = () => listPublished('clinical_cases', (q) => q.eq('consent', true));
+export const fetchCases = () => listPublished('clinical_cases', (q) => (adminMode ? q : q.eq('consent', true)));
 export const fetchPracticalWorks = () => listPublished('practical_works');
 export const fetchProjects = () => listPublished('academic_projects');
 
 export const fetchSettings = () =>
   once('settings', async () =>
-    unwrap(await supabase.from('website_settings').select('*').eq('slug', 'main').eq('status', 'published').maybeSingle()),
+    unwrap(await live(client.from('website_settings').select('*').eq('slug', 'main')).maybeSingle()),
   );
 
 export async function fetchCaseBySlug(slug) {
   const row = unwrap(
-    await supabase
-      .from('clinical_cases')
-      .select('*, content_images(*)')
-      .eq('slug', slug)
-      .eq('status', 'published')
-      .eq('consent', true)
-      .maybeSingle(),
+    await (() => {
+      const query = live(client.from('clinical_cases').select('*, content_images(*)').eq('slug', slug));
+      return (adminMode ? query : query.eq('consent', true)).maybeSingle();
+    })(),
   );
   return row ? withSortedImages(row) : null;
 }
@@ -62,13 +69,13 @@ export const safe = (promise) =>
   );
 
 export const fetchTexts = () =>
-  once('texts', async () => unwrap(await supabase.from('site_texts').select('key, value')));
+  once('texts', async () => unwrap(await client.from('site_texts').select('key, value')));
 
 /** One published practical work or academic project by slug. */
 export async function fetchItemBySlug(table, slug) {
   if (!['practical_works', 'academic_projects'].includes(table)) return null;
   const row = unwrap(
-    await supabase.from(table).select('*, content_images(*)').eq('slug', slug).eq('status', 'published').maybeSingle(),
+    await live(client.from(table).select('*, content_images(*)').eq('slug', slug)).maybeSingle(),
   );
   return row ? withSortedImages(row) : null;
 }

@@ -34,18 +34,31 @@ export const icon = (name, size = 20) =>
 /* ------------------------------------------------------------------ */
 export const shared = { profiles: [], settings: null, profilesFailed: false };
 
+/* Markers for the in-place editor (edit.js). They do nothing for visitors:
+   et(key)               -> a UI text stored in site_texts / translations.js
+   ef(table,row,field)   -> a field of a database row
+   ed(table,row,field,k) -> ef when the row exists, otherwise et(k) */
+export const et = (key) => (key ? ` data-et="${esc(key)}"` : '');
+export const ef = (table, row, field) => (row?.id ? ` data-ef="${table}|${row.id}|${field}"` : '');
+export const ed = (table, row, field, fallbackKey) => (row?.id ? ef(table, row, field) : et(fallbackKey));
+export const itemAttr = (table, row) => (row?.id ? ` data-item="${table}|${row.id}"` : '');
+
+const TABLES = { 'clinical-cases': 'clinical_cases', 'practical-works': 'practical_works', 'academic-projects': 'academic_projects' };
+export const tableOf = (category) => TABLES[category];
+export const draftBadge = (item) => (item?.status && item.status !== 'published' ? `<span class="draft-badge">${esc(t('draftBadge'))}</span>` : '');
+
 export const reveal = (inner, className = '', delay = 0) =>
   `<div class="reveal ${className}" style="--reveal-delay:${delay}s">${inner}</div>`;
 
-export const sectionHeading = ({ eyebrow, title, description = '', className = '' }) => `
+export const sectionHeading = ({ eyebrow, title, description = '', className = '', keys = {} }) => `
   <div class="section-heading ${className}" dir="${getDirection()}">
-    <span class="eyebrow"><span class="eyebrow-dot"></span>${esc(eyebrow)}</span>
-    <h2>${esc(title)}</h2>
-    ${description ? `<p>${esc(description)}</p>` : ''}
+    <span class="eyebrow"${et(keys.eyebrow)}><span class="eyebrow-dot"></span>${esc(eyebrow)}</span>
+    <h2${et(keys.title)}>${esc(title)}</h2>
+    ${description ? `<p${et(keys.description)}>${esc(description)}</p>` : ''}
   </div>`;
 
-export const textLink = (href, label, light = false) =>
-  `<a class="text-link${light ? ' text-link-light' : ''}" href="${esc(href)}"><span>${esc(label)}</span>${icon('arrow', 17)}</a>`;
+export const textLink = (href, label, light = false, key = '') =>
+  `<a class="text-link${light ? ' text-link-light' : ''}" href="${esc(href)}"${et(key)}><span>${esc(label)}</span>${icon('arrow', 17)}</a>`;
 
 export const loadingState = () => `
   <div class="loading-state" role="status" aria-live="polite">
@@ -98,19 +111,23 @@ export const workCard = (item, category, index = 0) => {
   const subtitle = localized(item.summary ?? item.description ?? item.student_role);
   const href = category === 'clinical-cases' ? caseUrl(item) : `item.html?type=${category}&slug=${encodeURIComponent(item.slug)}`;
   const label = category === 'clinical-cases' ? 'cases' : category === 'practical-works' ? 'practical' : 'projects';
+  const table = tableOf(category);
+  const subtitleField = item.summary ? 'summary' : 'description';
+  const linkKey = category === 'clinical-cases' ? 'viewCase' : 'readMore';
   const date = new Date(item.created_at).toLocaleDateString(getLocale() === 'ar' ? 'ar' : 'en', { year: 'numeric', month: 'short' });
   return reveal(
-    `<article class="work-card" dir="${getDirection()}">
+    `<article class="work-card" dir="${getDirection()}"${itemAttr(table, item)}>
+      ${draftBadge(item)}
       <a href="${esc(href)}" class="work-image-link" aria-label="${esc(t('viewCase'))}: ${esc(title)}">
         ${workArtwork(image, image ? localized(image.alt_text) : title, index)}
         <span class="card-index">${String(index + 1).padStart(2, '0')}</span>
         <span class="card-arrow">${icon('arrow', 18)}</span>
       </a>
       <div class="work-card-copy">
-        <div class="work-meta"><span>${esc(t(label))}</span><span>${esc(date)}</span></div>
-        <h3><a href="${esc(href)}">${esc(title)}</a></h3>
-        ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
-        ${textLink(href, t(category === 'clinical-cases' ? 'viewCase' : 'readMore'))}
+        <div class="work-meta"><span${et(label)}>${esc(t(label))}</span><span>${esc(date)}</span></div>
+        <h3><a href="${esc(href)}"${ef(table, item, 'title')}>${esc(title)}</a></h3>
+        ${subtitle ? `<p${ef(table, item, subtitleField)}>${esc(subtitle)}</p>` : ''}
+        ${textLink(href, t(linkKey), false, linkKey)}
       </div>
     </article>`,
     'work-card-wrap',
@@ -118,13 +135,13 @@ export const workCard = (item, category, index = 0) => {
   );
 };
 
-export const pageIntro = ({ eyebrow, title, summary }) => `
+export const pageIntro = ({ eyebrow, title, summary, attrs = {} }) => `
   <section class="page-intro" dir="${getDirection()}">
     <div class="page-intro-pattern" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="content-width page-intro-content">
-      <span class="eyebrow"><span class="eyebrow-dot"></span>${esc(eyebrow)}</span>
-      <h1>${esc(title)}</h1>
-      <p>${esc(summary)}</p>
+      <span class="eyebrow"${attrs.eyebrow ?? ''}><span class="eyebrow-dot"></span>${esc(eyebrow)}</span>
+      <h1${attrs.title ?? ''}>${esc(title)}</h1>
+      <p${attrs.summary ?? ''}>${esc(summary)}</p>
       <span class="page-intro-stamp">${icon('tooth', 28)}<small>${esc(t('placeholderBadge'))}</small></span>
     </div>
     <div class="page-intro-bottom content-width">
@@ -141,10 +158,10 @@ export const contactBanner = () => {
     <div class="content-width contact-banner-inner">
       <div class="contact-banner-mark">${icon('spark', 25)}</div>
       <div class="contact-banner-copy">
-        <span class="eyebrow">${esc(t('contactEyebrow'))}</span>
-        <h2>${esc(t('contactCta'))}</h2>
+        <span class="eyebrow"${et('contactEyebrow')}>${esc(t('contactEyebrow'))}</span>
+        <h2${et('contactCta')}>${esc(t('contactCta'))}</h2>
       </div>
-      <a class="button button-light" href="${esc(destination)}" ${external ? 'target="_blank" rel="noreferrer"' : ''}>
+      <a class="button button-light" href="${esc(destination)}"${et('startConversation')} ${external ? 'target="_blank" rel="noreferrer"' : ''}>
         ${esc(t('startConversation'))}${icon('arrow', 17)}
       </a>
       <span class="contact-banner-orbit" aria-hidden="true"></span>
@@ -156,16 +173,16 @@ export const contactBanner = () => {
 /* Layout (header + footer)                                            */
 /* ------------------------------------------------------------------ */
 const navigation = () => [
-  { href: 'index.html', page: 'home', label: t('navHome') },
-  { href: 'about.html', page: 'about', label: t('navAbout') },
-  { href: 'portfolio.html', page: 'portfolio', label: t('navPortfolio') },
-  { href: 'contact.html', page: 'contact', label: t('navContact') },
+  { href: 'index.html', page: 'home', key: 'navHome', label: t('navHome') },
+  { href: 'about.html', page: 'about', key: 'navAbout', label: t('navAbout') },
+  { href: 'portfolio.html', page: 'portfolio', key: 'navPortfolio', label: t('navPortfolio') },
+  { href: 'contact.html', page: 'contact', key: 'navContact', label: t('navContact') },
 ];
 
 function headerHtml(currentPage, displayName) {
   const nav = navigation();
   const link = (item, cls) =>
-    `<a class="${cls}${currentPage === item.page ? ` ${cls === 'nav-link' ? 'nav-link-active' : 'mobile-nav-active'}` : ''}" href="${item.href}">`;
+    `<a class="${cls}${currentPage === item.page ? ` ${cls === 'nav-link' ? 'nav-link-active' : 'mobile-nav-active'}` : ''}" href="${item.href}"${et(item.key)}>`;
   return `
     <div class="header-inner">
       <a class="brand-lockup" href="index.html" aria-label="${esc(displayName)}">
@@ -182,7 +199,7 @@ function headerHtml(currentPage, displayName) {
         <button class="language-toggle language-toggle-desktop" data-action="toggle-locale" aria-label="${esc(t('language'))}">
           <span class="language-mark">文</span><span>${esc(t('language'))}</span>
         </button>
-        <a class="header-contact" href="contact.html"><span>${esc(t('navContact'))}</span>${icon('arrow', 16)}</a>
+        <a class="header-contact" href="contact.html"${et('navContact')}><span>${esc(t('navContact'))}</span>${icon('arrow', 16)}</a>
         <button class="menu-toggle" data-action="toggle-menu" aria-label="${esc(t('openMenu'))}" aria-expanded="false" aria-controls="mobile-navigation">
           ${icon('menu', 22)}
         </button>
@@ -207,16 +224,16 @@ function footerHtml(displayName) {
     <div class="footer-main">
       <a class="footer-brand" href="index.html">
         <span class="footer-monogram">B.</span>
-        <span><strong>${esc(displayName)}</strong><small>${esc(t('footerText'))}</small></span>
+        <span><strong>${esc(displayName)}</strong><small${et('footerText')}>${esc(t('footerText'))}</small></span>
       </a>
-      <div class="footer-note">${icon('spark', 19)}<span>${esc(t('publishedOnly'))}</span></div>
+      <div class="footer-note">${icon('spark', 19)}<span${et('publishedOnly')}>${esc(t('publishedOnly'))}</span></div>
       <nav class="footer-nav" aria-label="${esc(t('footerNavigation'))}">
-        ${nav.map((item) => `<a href="${item.href}">${esc(item.label)}</a>`).join('')}
+        ${nav.map((item) => `<a href="${item.href}"${et(item.key)}>${esc(item.label)}</a>`).join('')}
       </nav>
     </div>
     <div class="footer-bottom">
-      <span>© ${new Date().getFullYear()} Baraa. ${esc(t('copyright'))}.</span>
-      <span class="footer-location">${esc(t('footerCategory'))} <span>✳</span> ${esc(t('studentLabel'))}</span>
+      <span>© ${new Date().getFullYear()} Baraa. <span${et('copyright')}>${esc(t('copyright'))}</span>. <a class="footer-admin" href="admin/" aria-label="Admin">·</a></span>
+      <span class="footer-location"><span${et('footerCategory')}>${esc(t('footerCategory'))}</span> <span>✳</span> <span${et('studentLabel')}>${esc(t('studentLabel'))}</span></span>
     </div>`;
 }
 
@@ -247,6 +264,23 @@ function observeReveals(root) {
 /* ------------------------------------------------------------------ */
 /* Page boot                                                           */
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Optional edit layer — only loaded when a Supabase login is stored   */
+/* in this browser, so ordinary visitors never download it.            */
+/* ------------------------------------------------------------------ */
+const hasStoredLogin = () => {
+  try {
+    return Object.keys(window.localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
+  } catch {
+    return false;
+  }
+};
+let editLayer = null;
+const loadEditLayer = () =>
+  (editLayer ??= hasStoredLogin()
+    ? import('./edit.js').then((module) => module.initEdit()).catch((error) => (console.error(error), false))
+    : Promise.resolve(false));
+
 function setMeta(title, description) {
   const siteTitle = localized(shared.settings?.site_title) || (getLocale() === 'ar' ? 'بارعة — ملف أكاديمي' : 'Baraa — Academic Portfolio');
   const desc =
@@ -314,6 +348,7 @@ export function boot({ page = '', load = async () => null, render, meta = () => 
     }
     if (status !== 'ready') setMeta('', '');
     observeReveals(mainEl);
+    document.dispatchEvent(new CustomEvent('baraa:painted'));
   }
 
   async function run({ silent = false } = {}) {
@@ -323,6 +358,7 @@ export function boot({ page = '', load = async () => null, render, meta = () => 
     }
     if (!isConfigured) return;
     try {
+      await loadEditLayer(); // decides (before any data is requested) whether drafts should be loaded
       const [profiles, settings, texts, pageData] = await Promise.all([safe(fetchProfiles()), safe(fetchSettings()), safe(fetchTexts()), load()]);
       setTextOverrides(texts.data);
       shared.profiles = profiles.data ?? [];
@@ -346,6 +382,13 @@ export function boot({ page = '', load = async () => null, render, meta = () => 
     if (document.hidden || status !== 'ready' || Date.now() - lastRefresh < 60000) return;
     lastRefresh = Date.now();
     clearCache();
+    run({ silent: true });
+  });
+
+  // The edit layer asks for a quiet reload after every change it saves.
+  document.addEventListener('baraa:reload', () => {
+    clearCache();
+    lastRefresh = Date.now();
     run({ silent: true });
   });
 

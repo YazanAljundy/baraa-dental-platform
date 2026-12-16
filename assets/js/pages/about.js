@@ -1,4 +1,4 @@
-import { boot, t, localized, esc, icon, shared, reveal, pageIntro, contactBanner, errorState, loadingState } from '../core.js';
+import { boot, t, localized, esc, icon, shared, reveal, pageIntro, contactBanner, errorState, et, ed } from '../core.js';
 import { getDirection } from '../i18n.js';
 
 boot({
@@ -11,25 +11,25 @@ boot({
   render() {
     const profile = shared.profiles[0];
     const chapters = [
-      { title: t('education'), text: localized(profile?.education), number: '01' },
-      { title: t('journey'), text: localized(profile?.dental_journey), number: '02' },
-      { title: t('interests'), text: localized(profile?.academic_interests), number: '03' },
-      { title: t('goals'), text: localized(profile?.goals), number: '04' },
-      { title: t('philosophy'), text: localized(profile?.philosophy), number: '05' },
+      { key: 'education', field: 'education', title: t('education'), text: localized(profile?.education), number: '01' },
+      { key: 'journey', field: 'dental_journey', title: t('journey'), text: localized(profile?.dental_journey), number: '02' },
+      { key: 'interests', field: 'academic_interests', title: t('interests'), text: localized(profile?.academic_interests), number: '03' },
+      { key: 'goals', field: 'goals', title: t('goals'), text: localized(profile?.goals), number: '04' },
+      { key: 'philosophy', field: 'philosophy', title: t('philosophy'), text: localized(profile?.philosophy), number: '05' },
     ];
 
     const body = shared.profilesFailed
       ? errorState()
       : `${reveal(
-          `<span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t('aboutEyebrow'))}</span>
-           <p>${esc(localized(profile?.bio) || t('placeholderCopy'))}</p>`,
+          `<span class="eyebrow"${et('aboutEyebrow')}><span class="eyebrow-dot"></span>${esc(t('aboutEyebrow'))}</span>
+           <p${ed('profiles', profile, 'bio', 'placeholderCopy')}>${esc(localized(profile?.bio) || t('placeholderCopy'))}</p>`,
           'about-introduction',
         )}
         ${chapters
           .map((chapter, index) =>
             reveal(
               `<span class="chapter-number">${chapter.number}</span>
-               <div class="chapter-copy"><h2>${esc(chapter.title)}</h2><p>${esc(chapter.text || t('placeholderCopy'))}</p></div>
+               <div class="chapter-copy"><h2${et(chapter.key)}>${esc(chapter.title)}</h2><p${ed('profiles', profile, chapter.field, 'placeholderCopy')}>${esc(chapter.text || t('placeholderCopy'))}</p></div>
                ${chapter.text ? '' : `<span class="chapter-placeholder">${esc(t('placeholderBadge'))}</span>`}`,
               'about-chapter',
               index * 0.035,
@@ -38,11 +38,16 @@ boot({
           .join('')}`;
 
     return `
-      ${pageIntro({ eyebrow: t('aboutEyebrow'), title: t('aboutTitle'), summary: localized(profile?.bio) || t('aboutIntro') })}
+      ${pageIntro({
+        eyebrow: t('aboutEyebrow'),
+        title: t('aboutTitle'),
+        summary: localized(profile?.bio) || t('aboutIntro'),
+        attrs: { eyebrow: et('aboutEyebrow'), title: et('aboutTitle'), summary: ed('profiles', profile, 'bio', 'aboutIntro') },
+      })}
       <section class="about-body section" dir="${getDirection()}">
         <div class="content-width about-grid">
           ${reveal(
-            `<div class="about-portrait">
+            `<div class="about-portrait" data-eform="profiles">
                ${
                  profile?.photo_url
                    ? `<div class="about-portrait-graphic"><img class="about-photo" src="${esc(profile.photo_url)}" alt="${esc(localized(profile.name))}" /></div>`
@@ -54,7 +59,7 @@ boot({
                <span class="placeholder-badge">${esc(t('placeholderBadge'))}</span>`
                }
              </div>
-             <div class="about-caption">${icon('tooth', 20)}<span>${esc(t('studentLabel'))}</span></div>`,
+             <div class="about-caption">${icon('tooth', 20)}<span${et('studentLabel')}>${esc(t('studentLabel'))}</span></div>`,
             'about-side',
           )}
           <div class="about-chapters">${body}</div>

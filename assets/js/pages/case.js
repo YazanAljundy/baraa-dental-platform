@@ -1,4 +1,4 @@
-import { boot, t, localized, esc, icon, reveal, workArtwork, contactBanner, caseUrl } from '../core.js';
+import { boot, t, localized, esc, icon, reveal, workArtwork, contactBanner, et, ef, itemAttr, draftBadge } from '../core.js';
 import { getDirection } from '../i18n.js';
 import { fetchCaseBySlug } from '../data.js';
 
@@ -66,14 +66,15 @@ boot({
     const hasComparison = images.some((i) => i.kind === 'before') && images.some((i) => i.kind === 'after');
 
     return `
-      <section class="case-hero" dir="${direction}">
+      <section class="case-hero" dir="${direction}"${itemAttr('clinical_cases', item)}>
+        ${draftBadge(item)}
         <div class="content-width">
-          <a class="back-link" href="portfolio.html">${icon('arrow', 17)}${esc(t('backToPortfolio'))}</a>
+          <a class="back-link" href="portfolio.html"${et('backToPortfolio')}>${icon('arrow', 17)}${esc(t('backToPortfolio'))}</a>
           <div class="case-heading">
-            <span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t('caseDetail'))}</span>
-            <h1>${esc(localized(item.title))}</h1>
-            <p>${esc(localized(item.summary))}</p>
-            <span class="case-role-tag">${icon('tooth', 16)}${esc(localized(item.student_role))}</span>
+            <span class="eyebrow"${et('caseDetail')}><span class="eyebrow-dot"></span>${esc(t('caseDetail'))}</span>
+            <h1${ef('clinical_cases', item, 'title')}>${esc(localized(item.title))}</h1>
+            <p${ef('clinical_cases', item, 'summary')}>${esc(localized(item.summary))}</p>
+            <span class="case-role-tag"${ef('clinical_cases', item, 'student_role')}>${icon('tooth', 16)}${esc(localized(item.student_role))}</span>
             ${item.category ? `<span class="case-category-tag">${esc(t('caseCategory'))}: ${esc(categoryLabel(item.category))}</span>` : ''}
           </div>
         </div>
@@ -96,14 +97,14 @@ boot({
               : `<div class="case-visual-empty">${workArtwork(undefined, '', 1)}<p>${esc(t('placeholderCopy'))}</p></div>`
           }
           ${reveal(
-            `<span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t('studentRole'))}</span><p>${esc(localized(item.student_role))}</p>`,
+            `<span class="eyebrow"${et('studentRole')}><span class="eyebrow-dot"></span>${esc(t('studentRole'))}</span><p${ef('clinical_cases', item, 'student_role')}>${esc(localized(item.student_role))}</p>`,
             'case-description',
           )}
         </div>
         <aside class="case-aside">
-          <span class="eyebrow">${esc(t('publishedOnly'))}</span>
-          <p>${esc(t('educationalDisclaimer'))}</p>
-          <a class="button button-outline" href="contact.html">${esc(t('navContact'))}${icon('arrow', 17)}</a>
+          <span class="eyebrow"${et('publishedOnly')}>${esc(t('publishedOnly'))}</span>
+          <p${et('educationalDisclaimer')}>${esc(t('educationalDisclaimer'))}</p>
+          <a class="button button-outline" href="contact.html"${et('navContact')}>${esc(t('navContact'))}${icon('arrow', 17)}</a>
         </aside>
       </section>
       ${contactBanner()}`;

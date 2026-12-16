@@ -1,4 +1,4 @@
-import { boot, t, esc, icon, shared, safeHrefOf } from '../core.js';
+import { boot, t, esc, icon, shared, safeHrefOf, et } from '../core.js';
 import { getDirection } from '../i18n.js';
 
 boot({
@@ -29,20 +29,20 @@ boot({
       <section class="contact-hero section" dir="${getDirection()}">
         <div class="content-width contact-hero-grid">
           <div class="contact-copy">
-            <span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t('contactEyebrow'))}</span>
-            <h1>${esc(t('contactTitle'))}</h1>
-            <p>${esc(t('contactDescription'))}</p>
+            <span class="eyebrow"${et('contactEyebrow')}><span class="eyebrow-dot"></span>${esc(t('contactEyebrow'))}</span>
+            <h1${et('contactTitle')}>${esc(t('contactTitle'))}</h1>
+            <p${et('contactDescription')}>${esc(t('contactDescription'))}</p>
             <div class="contact-flower" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i></div>
           </div>
-          <div class="contact-links-panel">
-            <span class="contact-list-heading">${esc(t('contactChannels'))}</span>
+          <div class="contact-links-panel" data-eform="settings">
+            <span class="contact-list-heading"${et('contactChannels')}>${esc(t('contactChannels'))}</span>
             ${panel}
           </div>
         </div>
       </section>
       <section class="contact-bottom section" dir="${getDirection()}">
         <div class="content-width contact-bottom-inner">
-          <span>${esc(t('contactInterlude'))}</span>${icon('spark', 21)}<span>${esc(t('contactWelcome'))}</span>
+          <span${et('contactInterlude')}>${esc(t('contactInterlude'))}</span>${icon('spark', 21)}<span${et('contactWelcome')}>${esc(t('contactWelcome'))}</span>
         </div>
       </section>`;
   },

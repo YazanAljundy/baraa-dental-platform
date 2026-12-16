@@ -1,5 +1,5 @@
 // Detail page for a practical work or an academic project:  item.html?type=practical-works&slug=...
-import { boot, t, localized, esc, icon, reveal, workArtwork, contactBanner } from '../core.js';
+import { boot, t, localized, esc, icon, reveal, workArtwork, contactBanner, et, ef, itemAttr, draftBadge } from '../core.js';
 import { getDirection } from '../i18n.js';
 import { fetchItemBySlug } from '../data.js';
 
@@ -7,6 +7,7 @@ const params = new URLSearchParams(location.search);
 const type = params.get('type') === 'academic-projects' ? 'academic-projects' : 'practical-works';
 const slug = params.get('slug') ?? '';
 const table = type === 'academic-projects' ? 'academic_projects' : 'practical_works';
+const detailKey = type === 'academic-projects' ? 'projectDetail' : 'practicalDetail';
 
 boot({
   page: '',
@@ -32,17 +33,19 @@ boot({
     }
     const images = item.content_images ?? [];
     const lead = localized(item.summary) || localized(item.description);
+    const leadField = item.summary ? 'summary' : 'description';
     const body = localized(item.summary) ? localized(item.description) : '';
 
     return `
-      <section class="case-hero" dir="${direction}">
+      <section class="case-hero" dir="${direction}"${itemAttr(table, item)}>
+        ${draftBadge(item)}
         <div class="content-width">
-          <a class="back-link" href="portfolio.html#${type}">${icon('arrow', 17)}${esc(t('backToPortfolio'))}</a>
+          <a class="back-link" href="portfolio.html#${type}"${et('backToPortfolio')}>${icon('arrow', 17)}${esc(t('backToPortfolio'))}</a>
           <div class="case-heading">
-            <span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t(type === 'academic-projects' ? 'projectDetail' : 'practicalDetail'))}</span>
-            <h1>${esc(localized(item.title))}</h1>
-            <p>${esc(lead)}</p>
-            ${item.student_role ? `<span class="case-role-tag">${icon('tooth', 16)}${esc(localized(item.student_role))}</span>` : ''}
+            <span class="eyebrow"${et(detailKey)}><span class="eyebrow-dot"></span>${esc(t(detailKey))}</span>
+            <h1${ef(table, item, 'title')}>${esc(localized(item.title))}</h1>
+            <p${ef(table, item, leadField)}>${esc(lead)}</p>
+            ${item.student_role ? `<span class="case-role-tag"${ef(table, item, 'student_role')}>${icon('tooth', 16)}${esc(localized(item.student_role))}</span>` : ''}
           </div>
         </div>
       </section>
@@ -62,13 +65,13 @@ boot({
                   .join('')}</div>`
               : `<div class="case-visual-empty">${workArtwork(undefined, '', 1)}<p>${esc(t('placeholderCopy'))}</p></div>`
           }
-          ${body ? reveal(`<span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t(type === 'academic-projects' ? 'projectDetail' : 'practicalDetail'))}</span><p>${esc(body)}</p>`, 'case-description') : ''}
-          ${item.student_role && localized(item.student_role) ? reveal(`<span class="eyebrow"><span class="eyebrow-dot"></span>${esc(t('studentRole'))}</span><p>${esc(localized(item.student_role))}</p>`, 'case-description') : ''}
+          ${body ? reveal(`<span class="eyebrow"${et(detailKey)}><span class="eyebrow-dot"></span>${esc(t(detailKey))}</span><p${ef(table, item, 'description')}>${esc(body)}</p>`, 'case-description') : ''}
+          ${item.student_role && localized(item.student_role) ? reveal(`<span class="eyebrow"${et('studentRole')}><span class="eyebrow-dot"></span>${esc(t('studentRole'))}</span><p${ef(table, item, 'student_role')}>${esc(localized(item.student_role))}</p>`, 'case-description') : ''}
         </div>
         <aside class="case-aside">
-          <span class="eyebrow">${esc(t('publishedOnly'))}</span>
-          <p>${esc(t('educationalDisclaimer'))}</p>
-          <a class="button button-outline" href="contact.html">${esc(t('navContact'))}${icon('arrow', 17)}</a>
+          <span class="eyebrow"${et('publishedOnly')}>${esc(t('publishedOnly'))}</span>
+          <p${et('educationalDisclaimer')}>${esc(t('educationalDisclaimer'))}</p>
+          <a class="button button-outline" href="contact.html"${et('navContact')}>${esc(t('navContact'))}${icon('arrow', 17)}</a>
         </aside>
       </section>
       ${contactBanner()}`;

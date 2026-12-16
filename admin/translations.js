@@ -128,7 +128,7 @@ export const words = {
     status: 'حالة النشر',
     lastUpdated: 'آخر تحديث',
     uploadCount: 'صورة',
-    academicPortfolio: 'ملف أكاديمي · بارعة',
+    academicPortfolio: 'ملف أكاديمي · براءة',
     saveFirst: 'احفظي العنصر أولاً قبل رفع الصور.',
     uploading: 'جارٍ رفع الصور...',
   },

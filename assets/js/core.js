@@ -282,11 +282,11 @@ const loadEditLayer = () =>
     : Promise.resolve(false));
 
 function setMeta(title, description) {
-  const siteTitle = localized(shared.settings?.site_title) || (getLocale() === 'ar' ? 'بارعة — ملف أكاديمي' : 'Baraa — Academic Portfolio');
+  const siteTitle = localized(shared.settings?.site_title) || (getLocale() === 'ar' ? 'براءة — ملف أكاديمي' : 'Baraa — Academic Portfolio');
   const desc =
     description ||
     localized(shared.settings?.tagline) ||
-    (getLocale() === 'ar' ? 'ملف بارعة الأكاديمي، طالبة طب أسنان في السنة الرابعة.' : 'Baraa’s academic portfolio as a fourth-year dental student.');
+    (getLocale() === 'ar' ? 'ملف براءة الأكاديمي، طالبة طب أسنان في السنة الرابعة.' : 'Baraa’s academic portfolio as a fourth-year dental student.');
   const pageTitle = title ? `${title} · ${siteTitle}` : siteTitle;
   document.title = pageTitle;
   const set = (selector, value) => {
